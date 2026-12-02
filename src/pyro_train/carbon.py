@@ -29,6 +29,9 @@ def stop_and_save(tracker: EmissionsTracker | None, save_dir: Path) -> None:
     try:
         tracker.stop()
         data = dict(tracker.final_emissions_data.values)
+        # drop the location: the file is shared with the weights (privacy)
+        for key in ("latitude", "longitude"):
+            data.pop(key, None)
         save_dir.mkdir(parents=True, exist_ok=True)
         (save_dir / "emissions.json").write_text(
             json.dumps(data, indent=2, default=str)
