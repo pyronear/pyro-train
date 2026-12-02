@@ -10,8 +10,9 @@ from pyro_train.model.yolo.augment import install_camera_robustness_augmentation
 
 from pyro_train.carbon import start_tracker, stop_and_save
 
+
 def load_pretrained_model(model_str: str) -> YOLO:
-    """x
+    """
     Loads the pretrained `model`
     """
     return YOLO(model_str)
