@@ -1,7 +1,7 @@
 import json
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-from pyro_train.carbon import stop_and_save
+from pyro_train.carbon import stop_and_save, start_tracker
 
 
 def _tracker(values: dict) -> MagicMock:
@@ -37,3 +37,21 @@ def test_stop_and_save_never_raises(tmp_path):
     tracker.stop.side_effect = RuntimeError("boom")
     stop_and_save(tracker, tmp_path)  # must not raise
     assert not (tmp_path / "emissions.json").exists()
+
+
+def test_start_tracker_returns_none_when_codecarbon_fails():
+    with patch("pyro_train.carbon.EmissionsTracker", side_effect=RuntimeError("boom")):
+        assert start_tracker("run") is None
+
+
+def test_start_tracker_returns_none_when_start_fails():
+    with patch("pyro_train.carbon.EmissionsTracker") as tracker_cls:
+        tracker_cls.return_value.start.side_effect = RuntimeError("boom")
+        assert start_tracker("run") is None
+
+
+def test_start_tracker_returns_the_started_tracker():
+    with patch("pyro_train.carbon.EmissionsTracker") as tracker_cls:
+        tracker = start_tracker("run")
+    tracker_cls.return_value.start.assert_called_once()
+    assert tracker is tracker_cls.return_value

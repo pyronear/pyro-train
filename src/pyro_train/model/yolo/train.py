@@ -6,9 +6,8 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-from pyro_train.model.yolo.augment import install_camera_robustness_augmentations
-
 from pyro_train.carbon import start_tracker, stop_and_save
+from pyro_train.model.yolo.augment import install_camera_robustness_augmentations
 
 
 def load_pretrained_model(model_str: str) -> YOLO:
