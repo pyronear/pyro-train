@@ -48,6 +48,8 @@ jobs:
       # Full dataset from pyro-dataset; the pipeline default is the public
       # Hugging Face dataset.
       DATASET_SOURCE: dvc
+      # Every training uploads its emissions here (pyro_train.carbon).
+      EMISSIONS_S3_URI: s3://pyronear-ml-v2/emissions/
     steps:
       - name: Checkout branch
         uses: actions/checkout@v4
@@ -83,7 +85,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$RESULT_BRANCH"
             # ponytail: require identical code/config; narrow this comparison
             # only if reuse across code changes becomes necessary.
-            if git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)dvc.lock' ':(exclude)results'; then
+            if git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)dvc.lock' ':(exclude)results' ':(exclude)README.md'; then
               git restore --source=FETCH_HEAD --worktree dvc.lock
               # Fetch explicitly so a missing checkpoint fails before training
               # instead of silently spending another GPU run on the same inputs.
@@ -231,7 +233,12 @@ jobs:
           mkdir -p results
           cp ./data/03_reporting/yolo/eval/eval_results.json results/eval_results.json
           cp ./data/03_reporting/yolo/sequential/eval/eval_sequential_results.json results/eval_sequential_results.json
-          git add results/eval_results.json results/eval_sequential_results.json
+          # Recomputed from every run in S3, so this PR carries the latest total.
+          # A failure leaves the README as it was and must not block the results.
+          uv run python ./scripts/update_emissions_total.py \
+            --s3-uri "$EMISSIONS_S3_URI" --readme README.md \
+            || echo "Could not update the emissions total, README left unchanged."
+          git add results/eval_results.json results/eval_sequential_results.json README.md
           git commit -m "chore: add eval results [skip ci]"
           git push origin "$RESULT_BRANCH"
 
