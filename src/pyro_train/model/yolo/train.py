@@ -61,6 +61,7 @@ def train(
     params = {**default_params, **params}
 
     tracker = start_tracker(experiment_name)
+    status = "failed"
     try:
         model.train(
             project=str(Path(project).resolve()),
@@ -94,6 +95,7 @@ def train(
             shear=params["shear"],
             translate=params["translate"],
         )
+        status = "ok"
     finally:
         trainer = getattr(model, "trainer", None)
         save_dir = (
@@ -101,4 +103,4 @@ def train(
             if trainer is not None
             else Path(project).resolve() / experiment_name
         )
-        stop_and_save(tracker, save_dir)
+        stop_and_save(tracker, save_dir, status)
