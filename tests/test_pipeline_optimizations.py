@@ -55,6 +55,8 @@ def test_training_forwards_settings_and_resolves_device(tmp_path, monkeypatch):
         training, "install_camera_robustness_augmentations", lambda: None
     )
     monkeypatch.setattr(training, "resolve_device", lambda: "cuda")
+    monkeypatch.setattr(training, "start_tracker", lambda _: None)
+    monkeypatch.setattr(training, "stop_and_save", lambda *_: None)
     model = SimpleNamespace(train=lambda **kwargs: seen.update(kwargs))
     params = {"model_type": "yolo11s.pt", "workers": 2, "cache": "disk"}
     training.train(model, data, params)

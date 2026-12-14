@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
+from pyro_train.carbon import start_tracker, stop_and_save
 from pyro_train.model.yolo.augment import install_camera_robustness_augmentations
 from pyro_train.utils import resolve_device
 
@@ -66,4 +67,17 @@ def train(
         data=data_yaml_path.absolute(),
         device=device if device is not None else params.get("device", resolve_device()),
     )
-    model.train(**params)
+
+    tracker = start_tracker(experiment_name)
+    status = "failed"
+    try:
+        model.train(**params)
+        status = "ok"
+    finally:
+        trainer = getattr(model, "trainer", None)
+        save_dir = (
+            Path(trainer.save_dir)
+            if trainer is not None
+            else Path(project).resolve() / experiment_name
+        )
+        stop_and_save(tracker, save_dir, status)

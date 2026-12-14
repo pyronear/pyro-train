@@ -2,6 +2,22 @@
 
 Machine Learning Training Pipeline for Wildfire Detection.
 
+## Carbon footprint
+
+<!-- emissions:start -->
+No training recorded yet.
+<!-- emissions:end -->
+
+Every training measures its energy and CO2 with
+[CodeCarbon](https://codecarbon.io/) and writes `emissions.json` next to the
+weights. With `EMISSIONS_S3_URI` set, the file is also uploaded to S3, and each
+CI training refreshes this total from all uploaded runs. To count your local
+runs too (needs AWS credentials):
+
+```sh
+export EMISSIONS_S3_URI=s3://pyronear-ml-v2/emissions/
+```
+
 [<img src="./docs/assets/images/ml_space.png" />](https://www.earthtoolsmaker.org/spaces/early_forest_fire_detection/)
 
 ![Pipeline Overview](./docs/assets/images/pipeline.png)
@@ -50,12 +66,29 @@ source .venv/bin/activate
 
 ### Data Dependencies
 
-The dataset is fetched automatically from [pyro-dataset](https://github.com/pyronear/pyro-dataset)
-as the first stage of the pipeline — no AWS credentials needed. Just run:
+By default the pipeline trains on the public
+[pyro-sdis](https://huggingface.co/datasets/pyronear/pyro-sdis) dataset from
+Hugging Face. No credentials are needed:
 
 ```sh
-uv run dvc repro fetch_model_input
+uv run dvc repro train_yolo_best
 ```
+
+This is enough to train and export a model. The sequential stages
+(`fetch_sequential_val` and after, so a bare `dvc repro`) and the test
+evaluation use data that is only on the Pyronear S3 remote.
+
+Pyronear members and the CI use the full dataset from
+[pyro-dataset](https://github.com/pyronear/pyro-dataset), which needs S3 access:
+
+```sh
+DATASET_SOURCE=dvc uv run dvc repro train_yolo_best
+```
+
+DVC does not track `DATASET_SOURCE`. To switch source when the data is already
+on disk, run `uv run dvc repro --force fetch_model_input` with the new value.
+The committed `dvc.lock` describes the full dataset, so do not commit the
+`dvc.lock` changes made by a pyro-sdis run.
 
 For model artifacts (weights, exports), you need access to the Pyronear S3 remote,
 reserved for Pyronear members. On request, you will be provided with AWS credentials.
