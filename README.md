@@ -2,6 +2,22 @@
 
 Machine Learning Training Pipeline for Wildfire Detection.
 
+## Carbon footprint
+
+<!-- emissions:start -->
+No training recorded yet.
+<!-- emissions:end -->
+
+Every training measures its energy and CO2 with
+[CodeCarbon](https://codecarbon.io/) and writes `emissions.json` next to the
+weights. With `EMISSIONS_S3_URI` set, the file is also uploaded to S3, and each
+CI training refreshes this total from all uploaded runs. To count your local
+runs too (needs AWS credentials):
+
+```sh
+export EMISSIONS_S3_URI=s3://pyronear-ml-v2/emissions/
+```
+
 [<img src="./docs/assets/images/ml_space.png" />](https://www.earthtoolsmaker.org/spaces/early_forest_fire_detection/)
 
 ![Pipeline Overview](./docs/assets/images/pipeline.png)
