@@ -1,0 +1,55 @@
+# RF-DETR-nano 1024×576 training
+
+Self-contained training code for the smoke detector recommended in
+[vision-rd PR #88](https://github.com/pyronear/vision-rd/pull/88): RF-DETR-nano trained at the
+cameras' 16:9 aspect (1024×576). This is a copy of the training part of
+`vision-rd/experiments/detectors/rfdetr-nano-resolution`; the inference, evaluation and reporting
+code are left out.
+
+It is a separate uv project (Python 3.11, `rfdetr[train]==1.7.1`, `torch==2.12.0`), because
+`rfdetr` pins its own dependency set, which doesn't mix with the YOLO stack in the parent project.
+
+## Usage
+
+```bash
+cd rfdetr-train
+uv sync
+./train_1024x576.sh <yolo_train_val_dir> <yolo_test_dir> [out_dir]
+```
+
+The script runs three steps:
+1. links the splits of pyro-dataset's `data/processed/yolo_train_val` (`{images,labels}/{train,val}`)
+   and `data/processed/yolo_test` (`{images,labels}/test`) into the `{train,valid,test}/{images,labels}`
+   layout of rfdetr's built-in YOLO loader, which reads the labels directly.
+2. `scripts/train.py` fine-tunes from the COCO-pretrained RF-DETR-nano. Training takes several
+   hours on an RTX 4090. The checkpoint with the best val mAP is `checkpoint_best_total.pth`.
+3. `scripts/export_onnx.py` exports ONNX FP32 and dynamic INT8 at input `[1, 3, 576, 1024]`.
+
+## Recipe
+
+These are rfdetr's own training defaults (the same as the square 1024² leaderboard run); only the
+input shape changes:
+- learning rate 1e-4 for the head and 1.5e-4 for the encoder, with per-layer decay 0.8 and
+  per-component decay 0.7;
+- weight decay 1e-4, gradient clipping at 0.1;
+- EMA 0.993 (tau 100);
+- effective batch 16 (2 × 8 gradient accumulation);
+- 100 epochs, early stopping after 20 epochs without improvement, seed 42;
+- multi-scale jitter of the short side, applied per image, so frames stay 16:9.
+
+## Code
+
+- `src/rfdetr_nano_resolution/rfdetr_patches.py` patches rfdetr 1.7.1 so rectangular inputs work:
+  - rfdetr's rectangular resize otherwise forces every frame to a 1333 px long side, ignoring
+    `resolution` and multi-scale (patched in both rfdetr's COCO and YOLO loaders);
+  - positional embeddings are baked in for a fixed ONNX shape.
+- `supervise.py` restarts training from `last.ckpt` after a native crash.
+- `shapes.py` computes the input shape from the frame size and short side.
+- Tests: `uv run pytest`.
+
+## ONNX model I/O
+
+- Input `input` [1,3,576,1024]: RGB, scaled to [0,1], resized to 576×1024, ImageNet mean/std.
+- `dets` [1,300,4]: boxes as normalised cx, cy, w, h.
+- `labels` [1,300,2]: logits. Apply a sigmoid; smoke is column 0.
+- No NMS is needed.
