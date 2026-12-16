@@ -48,6 +48,9 @@ input shape changes:
     `resolution` and multi-scale (patched in both rfdetr's COCO and YOLO loaders);
   - positional embeddings are baked in for a fixed ONNX shape.
 - `supervise.py` restarts training from `last.ckpt` after a native crash.
+- Metrics are logged to MLflow in the repository's `runs/mlflow` (experiment `rfdetr`), next to the
+  YOLO runs: `make mlflow_start` from the repository root. They are also in `metrics.csv` in the
+  output folder.
 - `carbon.py` is a link to the parent project's `pyro_train/carbon.py`: CodeCarbon measures every
   training and writes `emissions.json` next to the weights, uploaded to `EMISSIONS_S3_URI` when set.
 - `shapes.py` computes the input shape from the frame size and short side.

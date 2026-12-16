@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 _CHILD_ENV = "RFDETR_TRAIN_CHILD"
+_MLFLOW_STORE = Path(__file__).resolve().parents[2] / "runs" / "mlflow"
 
 
 def _supervise(args: argparse.Namespace) -> int:
@@ -56,6 +57,9 @@ def _supervise(args: argparse.Namespace) -> int:
             k = len(list(args.output_dir.glob("metrics_part*.csv"))) + 1
             metrics.rename(args.output_dir / f"metrics_part{k}.csv")
         env = {**os.environ, _CHILD_ENV: "1"}
+        # Lightning reads this at import, so set it for the child: log to the
+        # repository's MLflow store, shared with YOLO (make mlflow_start).
+        env.setdefault("MLFLOW_TRACKING_URI", _MLFLOW_STORE.as_uri())
         return subprocess.run([sys.executable, __file__, *argv], env=env).returncode
 
     return run_with_restarts(run, last, args.max_restarts)
@@ -151,6 +155,9 @@ def main() -> None:
         checkpoint_interval=10,
         tensorboard=True,
         wandb=False,
+        mlflow=True,
+        project="rfdetr",
+        run=args.output_dir.name,
     )
     best = args.output_dir / "checkpoint_best_total.pth"
     logger.info("Training complete; best=%s exists=%s", best, best.exists())
