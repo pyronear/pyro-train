@@ -15,6 +15,7 @@ TRAIN_VAL=$(realpath "$1") TEST=$(realpath "$2")
 OUT=$(realpath -m "${3:-$HERE/../data/02_models/rfdetr/best}")
 EXPORT=$(dirname "$OUT")-export/$(basename "$OUT")/onnx
 DATA=$(realpath -m "$HERE/../data/01_model_input/rfdetr")
+REPORT=$(realpath -m "$HERE/../data/03_reporting/rfdetr")
 cd "$HERE"
 
 # rfdetr reads YOLO natively but wants {train,valid,test}/{images,labels} and a
@@ -35,7 +36,8 @@ uv run python scripts/train.py \
   --learning-rate 1e-4 --lr-encoder 1.5e-4 --weight-decay 1e-4 \
   --lr-vit-layer-decay 0.8 --lr-component-decay 0.7 --clip-max-norm 0.1 \
   --ema-decay 0.993 --ema-tau 100 --early-stop-patience 20 \
-  --num-workers 2 --max-restarts 5 --seed 42
+  --num-workers 2 --max-restarts 5 --seed 42 \
+  --eval-results "$REPORT/eval/eval_results.json"
 
 uv run python scripts/export_onnx.py \
   --checkpoint "$OUT/checkpoint_best_total.pth" \

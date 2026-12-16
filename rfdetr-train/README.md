@@ -26,8 +26,37 @@ The script runs three steps:
    and `data/processed/yolo_test` (`{images,labels}/test`) into the `{train,valid,test}/{images,labels}`
    layout of rfdetr's built-in YOLO loader, which reads the labels directly.
 2. `scripts/train.py` fine-tunes from the COCO-pretrained RF-DETR-nano. Training takes several
-   hours on an RTX 4090. The checkpoint with the best val mAP is `checkpoint_best_total.pth`.
+   hours on an RTX 4090. The checkpoint with the best val mAP is `checkpoint_best_total.pth`; it is
+   then scored on the test split, written to `data/03_reporting/rfdetr/eval/eval_results.json`.
 3. `scripts/export_onnx.py` exports ONNX FP32 and dynamic INT8 at input `[1, 3, 576, 1024]`.
+
+## Evaluation and report
+
+```bash
+./evaluate_1024x576.sh <sequential_val_dir> <sequential_test_dir> [model_dir]
+```
+
+The dirs are pyro-dataset's `data/processed/sequential_train_val/val` and
+`data/processed/sequential_test/test`. `scripts/predict_sequential.py` writes per-frame predictions as
+YOLO label files, the format of the parent project's `predict_sequential.py`; the parent project's
+`optimize_sequential.py` then searches the engine parameters on val and `copy_failures.py` scores test.
+Everything lands in `data/03_reporting/rfdetr/`, in the files `scripts/report_training_metrics.py`
+reads, so the report compares RF-DETR with main's model like a YOLO training:
+
+```bash
+uv run python scripts/report_training_metrics.py \
+  --results data/03_reporting/rfdetr/eval/eval_results.json \
+  --seq-results data/03_reporting/rfdetr/sequential/eval/eval_sequential_results.json \
+  --predictions data/03_reporting/rfdetr/sequential/eval/predictions.json \
+  --grid data/03_reporting/rfdetr/sequential/grid_search_val.tsv \
+  --baseline-results <main>/eval_results.json \
+  --baseline-seq-results <main>/eval_sequential_results.json \
+  --baseline-predictions <main>/predictions.json
+```
+
+The sequential metrics are computed by the same code for both models. The image-level ones are not:
+RF-DETR's come from rfdetr's evaluator (torchmetrics mAP, precision and recall at the best-F1
+confidence), YOLO's from ultralytics `val`, so compare them with care.
 
 ## Recipe
 

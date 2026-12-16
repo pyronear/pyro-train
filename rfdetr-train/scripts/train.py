@@ -16,6 +16,7 @@ ratio survives. Checkpoint selection is RF-DETR's own val mAP tracker
 """
 
 import argparse
+import csv
 import json
 import logging
 import os
@@ -65,6 +66,33 @@ def _supervise(args: argparse.Namespace) -> int:
     return run_with_restarts(run, last, args.max_restarts)
 
 
+def _write_eval_results(args: argparse.Namespace) -> None:
+    """Write the test metrics rfdetr logged in the schema of YOLO's evaluate.py.
+
+    Precision and recall are at the best-F1 confidence, like ultralytics' mp/mr.
+    """
+    with (args.output_dir / "metrics.csv").open() as f:
+        rows = [r for r in csv.DictReader(f) if r.get("test/mAP_50")]
+    if not rows:
+        logger.warning(
+            "No test metrics in metrics.csv; %s not written", args.eval_results
+        )
+        return
+    r = rows[-1]
+    results = {
+        "precision": float(r["test/precision"]),
+        "recall": float(r["test/recall"]),
+        "map50": float(r["test/mAP_50"]),
+        "map50_95": float(r["test/mAP_50_95"]),
+        "model_dir": str(args.output_dir),
+        "data": str(args.dataset_dir),
+        "split": "test",
+    }
+    args.eval_results.parent.mkdir(parents=True, exist_ok=True)
+    args.eval_results.write_text(json.dumps(results, indent=2))
+    logger.info("Test metrics written to %s: %s", args.eval_results, results)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dataset-dir", type=Path, required=True)
@@ -85,6 +113,12 @@ def main() -> None:
     p.add_argument("--num-workers", type=int, required=True)
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--resume", type=Path, default=None)
+    p.add_argument(
+        "--eval-results",
+        type=Path,
+        default=None,
+        help="write the test-split metrics here, in the YOLO eval_results.json schema",
+    )
     p.add_argument(
         "--max-restarts",
         type=int,
@@ -153,6 +187,8 @@ def main() -> None:
         early_stopping_patience=args.early_stop_patience,
         skip_best_epochs=3,
         checkpoint_interval=10,
+        # Scores checkpoint_best_total.pth on the test split after training.
+        run_test=True,
         tensorboard=True,
         wandb=False,
         mlflow=True,
@@ -161,6 +197,8 @@ def main() -> None:
     )
     best = args.output_dir / "checkpoint_best_total.pth"
     logger.info("Training complete; best=%s exists=%s", best, best.exists())
+    if args.eval_results:
+        _write_eval_results(args)
 
 
 if __name__ == "__main__":

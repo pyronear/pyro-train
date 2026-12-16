@@ -20,3 +20,4 @@ data/01_model_input/sequential_train_val/
 # RF-DETR outputs (not tracked by DVC yet)
 data/02_models/rfdetr/
 data/02_models/rfdetr-export/
+data/03_reporting/rfdetr/
