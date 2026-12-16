@@ -25,7 +25,7 @@ from pathlib import Path
 
 from rfdetr import RFDETRNano
 
-from rfdetr_nano_resolution import rfdetr_patches
+from rfdetr_nano_resolution import carbon, rfdetr_patches
 from rfdetr_nano_resolution.supervise import run_with_restarts
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -90,7 +90,16 @@ def main() -> None:
     args = p.parse_args()
 
     if os.environ.get(_CHILD_ENV) != "1":
-        sys.exit(_supervise(args))
+        # Measured around the supervisor so restarts count as one run, like a
+        # YOLO training (emissions.json next to the weights, EMISSIONS_S3_URI).
+        tracker = carbon.start_tracker(f"rfdetr-{args.output_dir.name}")
+        rc = 1
+        try:
+            rc = _supervise(args)
+        finally:
+            status = "ok" if rc == 0 else "failed"
+            carbon.stop_and_save(tracker, args.output_dir, status)
+        sys.exit(rc)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "run_args.json").write_text(
