@@ -30,6 +30,21 @@ The script runs three steps:
    then scored on the test split, written to `data/03_reporting/rfdetr/eval/eval_results.json`.
 3. `scripts/export_onnx.py` exports ONNX FP32 and dynamic INT8 at input `[1, 3, 576, 1024]`.
 
+## DVC and CI
+
+`dvc.yaml` here holds the training as a DVC stage, separate from the root pipeline so a bare
+`dvc repro` at the root never trains RF-DETR. It keeps only `checkpoint_best_total.pth` and the
+small files of the run, and tracks the ONNX export and the test metrics:
+
+```bash
+uv run dvc get https://github.com/pyronear/pyro-dataset data/processed/yolo_test \
+  --rev v4.7.0 --out ./data/test/yolo_test     # from the repository root
+DATASET_SOURCE=dvc uv run dvc repro rfdetr-train/dvc.yaml:train_rfdetr
+```
+
+In CI, pushing a `train_rfdetr_<name>` branch runs this stage, then `evaluate_1024x576.sh`, and
+opens the result pull request (see the root README).
+
 ## Evaluation and report
 
 ```bash
