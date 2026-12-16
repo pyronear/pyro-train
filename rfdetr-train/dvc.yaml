@@ -1,0 +1,28 @@
+# RF-DETR pipeline, separate from the root dvc.yaml so a bare `dvc repro` at
+# the root (and every YOLO CI run) never trains RF-DETR. Run it with
+#   dvc repro rfdetr-train/dvc.yaml:train_rfdetr
+# after downloading the test set to data/test/yolo_test (see README).
+stages:
+  train_rfdetr:
+    cmd:
+    - ./train_1024x576.sh ../data/01_model_input/yolo_train_val ../data/test/yolo_test
+    # Keep only the selected weights: the resume and periodic checkpoints are
+    # hundreds of MB the remote does not need once training has finished.
+    - find ../data/02_models/rfdetr/best -name '*.ckpt' -delete
+    - find ../data/02_models/rfdetr/best -name '*.pth' ! -name checkpoint_best_total.pth -delete
+    deps:
+    - ../data/01_model_input/yolo_train_val
+    - ../data/test/yolo_test
+    - train_1024x576.sh
+    - scripts/train.py
+    - scripts/export_onnx.py
+    - src/rfdetr_nano_resolution/rfdetr_patches.py
+    - src/rfdetr_nano_resolution/shapes.py
+    - src/rfdetr_nano_resolution/supervise.py
+    # carbon.py in the package links to this file.
+    - ../src/pyro_train/carbon.py
+    - uv.lock
+    outs:
+    - ../data/02_models/rfdetr/best
+    - ../data/02_models/rfdetr-export/best/onnx
+    - ../data/03_reporting/rfdetr/eval
