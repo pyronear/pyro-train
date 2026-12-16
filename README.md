@@ -203,6 +203,20 @@ Follow the steps:
 3. Commit your changes and open a Pull Request to get your changes
    approved and merged.
 
+### Train on the CI GPU
+
+Pushing a `train_*` branch to this repository trains on a GPU runner
+(`.github/workflows/train.yml`); the branch name selects the model:
+
+- `train_<name>` trains YOLO (`dvc repro train_yolo_best`);
+- `train_rfdetr_<name>` trains RF-DETR-nano 1024x576
+  (`dvc repro rfdetr-train/dvc.yaml:train_rfdetr`, see [rfdetr-train](./rfdetr-train/README.md)).
+
+Either way, the run pushes the model to the DVC remote, scores it and main's
+model on the same test sets, and opens a `result_<...>` pull request with the
+comparison. RF-DETR results are committed under `results/rfdetr/`, since
+`results/` holds main's YOLO model.
+
 ### Run Random Hyperparameter Search
 
 We use random hyperparameter search to find the best set of hyperparameters for

@@ -1,5 +1,7 @@
 name: Train on GPU
 
+# The branch name selects the model: train_rfdetr_* trains RF-DETR
+# (rfdetr-train/), any other train_* trains YOLO.
 on:
   push:
     branches:
@@ -20,7 +22,19 @@ jobs:
     outputs:
       label: ${{ steps.start-ec2-runner.outputs.label }}
       ec2-instance-id: ${{ steps.start-ec2-runner.outputs.ec2-instance-id }}
+      model: ${{ steps.model.outputs.model }}
     steps:
+      # RF-DETR shares YOLO's T4 for now. 100 epochs took several hours on an
+      # RTX 4090, so a T4 may approach the 24h job limit; its torch also needs
+      # NVIDIA driver >= 580 (CUDA 13) on the runner image.
+      - name: Select the model and instance from the branch name
+        id: model
+        run: |
+          case "$GITHUB_REF_NAME" in
+            train_rfdetr_*) echo "model=rfdetr"; echo "instance-type=g4dn.xlarge" ;;
+            *) echo "model=yolo"; echo "instance-type=g4dn.xlarge" ;;
+          esac >> "$GITHUB_OUTPUT"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -35,7 +49,7 @@ jobs:
           mode: start
           github-token: ${{ secrets.GH_PAT }}
           ec2-image-id: ami-078da566f22c68a26
-          ec2-instance-type: g4dn.xlarge
+          ec2-instance-type: ${{ steps.model.outputs.instance-type }}
           subnet-id: subnet-0ed91f5fc60959086
           security-group-id: sg-05cd9ff586699e8db
   train:
@@ -50,9 +64,27 @@ jobs:
       DATASET_SOURCE: dvc
       # Every training uploads its emissions here (pyro_train.carbon).
       EMISSIONS_S3_URI: s3://pyronear-ml-v2/emissions/
+      MODEL: ${{ needs.start-runner.outputs.model }}
     steps:
       - name: Checkout branch
         uses: actions/checkout@v4
+
+      # Everything below that differs between the models reads these.
+      - name: Set the paths of the selected model
+        run: |
+          if [ "$MODEL" = rfdetr ]; then
+            echo "STAGE=rfdetr-train/dvc.yaml:train_rfdetr"
+            echo "LOCKS=dvc.lock rfdetr-train/dvc.lock"
+            echo "REPORT=./data/03_reporting/rfdetr"
+            echo "SEQ_REPORT=./data/03_reporting/rfdetr/sequential"
+            echo "RESULTS_DIR=results/rfdetr"
+          else
+            echo "STAGE=train_yolo_best"
+            echo "LOCKS=dvc.lock"
+            echo "REPORT=./data/03_reporting/yolo"
+            echo "SEQ_REPORT=./data/03_reporting/sequential"
+            echo "RESULTS_DIR=results"
+          fi >> "$GITHUB_ENV"
 
       # Pinned before training, so the baseline is the main this run started
       # from, whatever lands on main during the hours of training.
@@ -85,11 +117,13 @@ jobs:
             git fetch --no-tags --depth=1 origin "$RESULT_BRANCH"
             # ponytail: require identical code/config; narrow this comparison
             # only if reuse across code changes becomes necessary.
-            if git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)dvc.lock' ':(exclude)results' ':(exclude)README.md'; then
-              git restore --source=FETCH_HEAD --worktree dvc.lock
+            if git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)dvc.lock' ':(exclude)rfdetr-train/dvc.lock' ':(exclude)results' ':(exclude)README.md'; then
+              # $LOCKS is a list of paths: split on purpose.
+              # shellcheck disable=SC2086
+              git restore --source=FETCH_HEAD --worktree $LOCKS
               # Fetch explicitly so a missing checkpoint fails before training
               # instead of silently spending another GPU run on the same inputs.
-              uv run dvc pull --with-deps train_yolo_best
+              uv run dvc pull --with-deps "$STAGE"
             else
               echo "Checkpoint code/config differs; training from the current branch."
             fi
@@ -102,8 +136,15 @@ jobs:
       # disk. Pushing between the two stops a late failure from destroying the
       # model, which is what happened on 2026-09-07: train_yolo_best succeeded
       # twice, and both models died with the runner.
+      # RF-DETR scores its best checkpoint on it at the end of training.
+      - name: Download test dataset
+        run: |
+          uv run dvc get https://github.com/pyronear/pyro-dataset \
+            data/processed/yolo_test --rev "$DATASET_REV" \
+            --out ./data/test/yolo_test
+
       - name: Train
-        run: uv run dvc repro train_yolo_best
+        run: uv run dvc repro "$STAGE"
 
       - name: Push the trained model to DVC remote
         run: uv run dvc push
@@ -120,14 +161,22 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git checkout -B "$RESULT_BRANCH"
-          git add dvc.lock
-          # Empty when train_yolo_best was cached and dvc.lock already
+          # shellcheck disable=SC2086
+          git add $LOCKS
+          # Empty when the training stage was cached and dvc.lock already
           # recorded this hash; git treats that as an error.
           git diff --cached --quiet || git commit -m "chore: trained model from $GITHUB_REF_NAME [skip ci]"
           git push --force origin "$RESULT_BRANCH"
 
+      # A bare `dvc repro` only covers the root dvc.yaml (YOLO); RF-DETR needs
+      # just the sequential val set for its engine parameter search.
       - name: Run the rest of the pipeline
-        run: uv run dvc repro
+        run: |
+          if [ "$MODEL" = rfdetr ]; then
+            uv run dvc repro fetch_sequential_val
+          else
+            uv run dvc repro
+          fi
 
       - name: Push artifacts to DVC remote
         run: uv run dvc push
@@ -141,20 +190,17 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git checkout -B "$RESULT_BRANCH"
-          git add dvc.lock
+          # shellcheck disable=SC2086
+          git add $LOCKS
           # The model pointer was already committed above, so this sees only
           # what the remaining stages added — nothing at all when they were
           # all cached, and `git commit` treats an empty diff as an error.
           git diff --cached --quiet || git commit -m "chore: training results from $BRANCH_NAME [skip ci]"
           git push --force origin "$RESULT_BRANCH"
 
-      - name: Download test dataset
-        run: |
-          uv run dvc get https://github.com/pyronear/pyro-dataset \
-            data/processed/yolo_test --rev "$DATASET_REV" \
-            --out ./data/test/yolo_test
-
+      # RF-DETR wrote its eval_results.json at the end of training.
       - name: Run evaluation
+        if: env.MODEL == 'yolo'
         run: |
           uv run python ./scripts/model/yolo/evaluate.py \
             --model-dir ./data/02_models/yolo/best \
@@ -171,6 +217,7 @@ jobs:
             --out ./data/test/sequential_test
 
       - name: Run sequential predictions on test
+        if: env.MODEL == 'yolo'
         run: |
           uv run python predict_sequential.py \
             --model-path ./data/02_models/yolo/best/weights/best.pt \
@@ -178,6 +225,7 @@ jobs:
             --labels-dir ./data/03_reporting/sequential/predictions_labels_test
 
       - name: Run sequential evaluation on test with optimized params
+        if: env.MODEL == 'yolo'
         run: |
           NB_FRAMES=$(tail -n +2 ./data/03_reporting/sequential/grid_search_val.tsv | head -1 | cut -f1)
           CONF_THRESH=$(tail -n +2 ./data/03_reporting/sequential/grid_search_val.tsv | head -1 | cut -f2)
@@ -190,6 +238,15 @@ jobs:
             --conf-thresh "$CONF_THRESH" \
             --output-json ./data/03_reporting/yolo/sequential/eval/eval_sequential_results.json \
             --output-predictions ./data/03_reporting/yolo/sequential/eval/predictions.json
+
+      # Predicts on val and test, searches the engine parameters on val and
+      # scores test with the same scripts as the YOLO steps above.
+      - name: Run RF-DETR sequential evaluation
+        if: env.MODEL == 'rfdetr'
+        run: |
+          ./rfdetr-train/evaluate_1024x576.sh \
+            ./data/01_model_input/sequential_train_val/val \
+            ./data/test/sequential_test/test
 
       # Deltas against numbers committed on main break whenever the test set or
       # the eval code changes, so main's model is scored again here, on the
@@ -230,15 +287,17 @@ jobs:
       - name: Commit eval results to result branch
         run: |
           RESULT_BRANCH="result_${GITHUB_REF_NAME#train_}"
-          mkdir -p results
-          cp ./data/03_reporting/yolo/eval/eval_results.json results/eval_results.json
-          cp ./data/03_reporting/yolo/sequential/eval/eval_sequential_results.json results/eval_sequential_results.json
+          # RF-DETR results go to results/rfdetr: results/ holds main's YOLO
+          # model, whose engine params the baseline step reads.
+          mkdir -p "$RESULTS_DIR"
+          cp "$REPORT/eval/eval_results.json" "$RESULTS_DIR/eval_results.json"
+          cp "$REPORT/sequential/eval/eval_sequential_results.json" "$RESULTS_DIR/eval_sequential_results.json"
           # Recomputed from every run in S3, so this PR carries the latest total.
           # A failure leaves the README as it was and must not block the results.
           uv run python ./scripts/update_emissions_total.py \
             --s3-uri "$EMISSIONS_S3_URI" --readme README.md \
             || echo "Could not update the emissions total, README left unchanged."
-          git add results/eval_results.json results/eval_sequential_results.json README.md
+          git add "$RESULTS_DIR/eval_results.json" "$RESULTS_DIR/eval_sequential_results.json" README.md
           git commit -m "chore: add eval results [skip ci]"
           git push origin "$RESULT_BRANCH"
 
@@ -261,13 +320,13 @@ jobs:
         run: |
           export RESULT_BRANCH="result_${GITHUB_REF_NAME#train_}"
           BODY=$(uv run python ./scripts/report_training_metrics.py \
-            --results ./data/03_reporting/yolo/eval/eval_results.json \
+            --results "$REPORT/eval/eval_results.json" \
             --baseline-results ./data/03_reporting/main/yolo/eval_results.json \
-            --seq-results ./data/03_reporting/yolo/sequential/eval/eval_sequential_results.json \
+            --seq-results "$REPORT/sequential/eval/eval_sequential_results.json" \
             --baseline-seq-results ./data/03_reporting/main/eval_sequential_results.json \
-            --predictions ./data/03_reporting/yolo/sequential/eval/predictions.json \
+            --predictions "$REPORT/sequential/eval/predictions.json" \
             --baseline-predictions ./data/03_reporting/main/predictions.json \
-            --grid ./data/03_reporting/sequential/grid_search_val.tsv \
+            --grid "$SEQ_REPORT/grid_search_val.tsv" \
             --result-branch "$RESULT_BRANCH" \
             --baseline-ref "$MAIN_SHA" \
             --dataset-rev "$DATASET_REV")
