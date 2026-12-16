@@ -6,9 +6,9 @@ deployment shape for Pyronear's 16:9 cameras. Also writes a dynamic-INT8 copy
 (``*_int8.onnx``; ONNX Runtime ``quantize_dynamic``, no calibration data).
 
     uv run python scripts/export_onnx.py \
-        --checkpoint data/06_models/rfdetr-nano-r1024x576/checkpoint_best_total.pth \
+        --checkpoint data/02_models/rfdetr/best/checkpoint_best_total.pth \
         --short-side 576 --frame-width 1280 --frame-height 720 \
-        --output-dir data/06_models/rfdetr-nano-r1024x576/onnx
+        --output-dir data/02_models/rfdetr-export/best/onnx
 """
 
 import argparse

@@ -11,8 +11,8 @@ baseline jitters its side), done per image in the data pipeline so the aspect
 ratio survives. Checkpoint selection is RF-DETR's own val mAP tracker
 (``checkpoint_best_total.pth``).
 
-    uv run python scripts/train.py --dataset-dir data/05_model_input/yolo \
-        --output-dir data/06_models/rfdetr-nano-r1024x576 --short-side 576
+    uv run python scripts/train.py --dataset-dir data/01_model_input/rfdetr \
+        --output-dir data/02_models/rfdetr/best --short-side 576
 """
 
 import argparse

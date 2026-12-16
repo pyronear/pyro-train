@@ -17,6 +17,10 @@ uv sync
 ./train_1024x576.sh <yolo_train_val_dir> <yolo_test_dir> [out_dir]
 ```
 
+`out_dir` defaults to `data/02_models/rfdetr/best` at the repository root, next to the YOLO
+models; the ONNX export goes to `data/02_models/rfdetr-export/best/onnx` and the linked dataset to
+`data/01_model_input/rfdetr`.
+
 The script runs three steps:
 1. links the splits of pyro-dataset's `data/processed/yolo_train_val` (`{images,labels}/{train,val}`)
    and `data/processed/yolo_test` (`{images,labels}/test`) into the `{train,valid,test}/{images,labels}`

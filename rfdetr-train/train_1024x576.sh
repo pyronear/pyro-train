@@ -9,8 +9,13 @@
 # images/*.jpg and labels/*.txt (single class: smoke).
 # The reference model used pyro-dataset v4.0.0-corrected train/val.
 set -euo pipefail
-TRAIN_VAL=$1 TEST=$2 OUT=${3:-runs/rfdetr-nano-r1024x576}
-DATA=${OUT}_data
+# Paths are resolved before moving into this folder, where uv finds the project.
+HERE=$(dirname "$(realpath "$0")")
+TRAIN_VAL=$(realpath "$1") TEST=$(realpath "$2")
+OUT=$(realpath -m "${3:-$HERE/../data/02_models/rfdetr/best}")
+EXPORT=$(dirname "$OUT")-export/$(basename "$OUT")/onnx
+DATA=$(realpath -m "$HERE/../data/01_model_input/rfdetr")
+cd "$HERE"
 
 # rfdetr reads YOLO natively but wants {train,valid,test}/{images,labels} and a
 # data.yaml at the root: link pyro-dataset's split folders into that layout.
@@ -34,4 +39,4 @@ uv run python scripts/train.py \
 
 uv run python scripts/export_onnx.py \
   --checkpoint "$OUT/checkpoint_best_total.pth" \
-  --short-side 576 --frame-width 1280 --frame-height 720 --output-dir "${OUT}_onnx"
+  --short-side 576 --frame-width 1280 --frame-height 720 --output-dir "$EXPORT"
