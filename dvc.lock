@@ -61,27 +61,47 @@ stages:
     deps:
     - path: ./data/01_model_input/yolo_train_val
       hash: md5
-      md5: 31c0e3708401fa0ce1595d3cbf257079.dir
-      size: 2525773533
-      nfiles: 40367
+      md5: 7c84445546765b6e7ad24ab8dfb7e949.dir
+      size: 2825882962
+      nfiles: 45123
     - path: ./scripts/data/model_input/build.py
       hash: md5
-      md5: 7607af10f59267cf9859cb1d372aff26
-      size: 6432
+      md5: 87eb09676d3904a31bf150866ca5ae58
+      size: 6955
     - path: ./scripts/model/yolo/configs/best.yaml
       hash: md5
       md5: 82ab9c26b11cfc5f72e1398bfceeb838
       size: 194
     - path: ./scripts/model/yolo/train.py
       hash: md5
-      md5: ec596bafe76e946d0770be47b34db816
-      size: 3873
+      md5: 6bee113e96f2b7ab98dfeff5cf952823
+      size: 3736
+    - path: ./src/pyro_train/data/utils.py
+      hash: md5
+      md5: b9983e4decf0eb55770efde8fbf44c5b
+      size: 772
+    - path: ./src/pyro_train/model/yolo/augment.py
+      hash: md5
+      md5: 342cda4517c4ff802e4961ae0f449f92
+      size: 3293
+    - path: ./src/pyro_train/model/yolo/train.py
+      hash: md5
+      md5: a50761dc6e7b319da9df1b9e382acad1
+      size: 2156
+    - path: ./src/pyro_train/utils.py
+      hash: md5
+      md5: 436fdd18ea8867ae985627a18c7813ed
+      size: 827
+    - path: uv.lock
+      hash: md5
+      md5: 9b42a747b423cb38701f13a5abee68ad
+      size: 1150951
     outs:
     - path: ./data/02_models/yolo/best
       hash: md5
-      md5: 08453356709c05f94ed8dcd237b596b1.dir
-      size: 45315104
-      nfiles: 24
+      md5: db39ab04a3b9bba4e4aede17a9b90ed0.dir
+      size: 45184345
+      nfiles: 25
   build_manifest_yolo_best:
     cmd:
     - uv run python ./scripts/model/yolo/build_manifest.py --save-dir 
@@ -189,17 +209,24 @@ stages:
       nfiles: 5
   fetch_model_input:
     cmd:
-    - uv run dvc get https://github.com/pyronear/pyro-dataset 
-      data/processed/yolo_train_val --rev v4.7.0 --out 
-      ./data/01_model_input/yolo_train_val || uv run dvc get 
+    - if [ "$DATASET_SOURCE" = dvc ]; then uv run dvc get 
+      https://github.com/pyronear/pyro-dataset data/processed/yolo_train_val 
+      --rev v4.8.0 --out ./data/01_model_input/yolo_train_val || uv run dvc get 
       git@github.com:pyronear/pyro-dataset.git data/processed/yolo_train_val 
-      --rev v4.7.0 --out ./data/01_model_input/yolo_train_val
+      --rev v4.8.0 --out ./data/01_model_input/yolo_train_val; else uv run 
+      python ./scripts/data/model_input/fetch_hf.py --revision v2.0 --output-dir
+      ./data/01_model_input/yolo_train_val --loglevel info; fi
+    deps:
+    - path: ./scripts/data/model_input/fetch_hf.py
+      hash: md5
+      md5: 07c2997386f496a2f24dfcc2a487bd82
+      size: 2909
     outs:
     - path: ./data/01_model_input/yolo_train_val
       hash: md5
-      md5: 31c0e3708401fa0ce1595d3cbf257079.dir
-      size: 2525773533
-      nfiles: 40367
+      md5: 7c84445546765b6e7ad24ab8dfb7e949.dir
+      size: 2825882962
+      nfiles: 45123
   fetch_sequential_val:
     cmd:
     - uv run dvc get https://github.com/pyronear/pyro-dataset 
