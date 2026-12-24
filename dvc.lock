@@ -110,9 +110,9 @@ stages:
     deps:
     - path: ./data/02_models/yolo/best/
       hash: md5
-      md5: 08453356709c05f94ed8dcd237b596b1.dir
-      size: 45315104
-      nfiles: 24
+      md5: cde6f289579ef8072cb8a19c224889ae.dir
+      size: 44857562
+      nfiles: 25
     - path: ./scripts/model/yolo/build_manifest.py
       hash: md5
       md5: 494e7a9e52fb74ae3a371b9438d33682
@@ -120,8 +120,8 @@ stages:
     outs:
     - path: ./data/03_reporting/yolo/best/
       hash: md5
-      md5: 7be504d9b8020ac012099ccaedc75ba8.dir
-      size: 13465
+      md5: 5d5c5b5d8cf1e8c71d3459a73958f9bb.dir
+      size: 14490
       nfiles: 1
   export_yolo_best@onnx-cpu:
     cmd:
@@ -131,9 +131,9 @@ stages:
     deps:
     - path: ./data/02_models/yolo/best/
       hash: md5
-      md5: 08453356709c05f94ed8dcd237b596b1.dir
-      size: 45315104
-      nfiles: 24
+      md5: cde6f289579ef8072cb8a19c224889ae.dir
+      size: 44857562
+      nfiles: 25
     - path: ./scripts/model/yolo/export.py
       hash: md5
       md5: 3d65796d064f204e4847fce93ee8ef46
@@ -141,8 +141,8 @@ stages:
     outs:
     - path: ./data/02_models/yolo-export/best/onnx/cpu
       hash: md5
-      md5: 711036e950c6cee36fb4e7a58517670e.dir
-      size: 37986117
+      md5: 357db613597ce894c75f5653fa9b5208.dir
+      size: 38045661
       nfiles: 1
   export_yolo_best@onnx-mps:
     cmd:
@@ -173,9 +173,9 @@ stages:
     deps:
     - path: ./data/02_models/yolo/best/
       hash: md5
-      md5: 08453356709c05f94ed8dcd237b596b1.dir
-      size: 45315104
-      nfiles: 24
+      md5: cde6f289579ef8072cb8a19c224889ae.dir
+      size: 44857562
+      nfiles: 25
     - path: ./scripts/model/yolo/export.py
       hash: md5
       md5: 3d65796d064f204e4847fce93ee8ef46
@@ -183,7 +183,7 @@ stages:
     outs:
     - path: ./data/02_models/yolo-export/best/ncnn/cpu
       hash: md5
-      md5: 5059c6a013aa6178a881a5ee9dfc7a5b.dir
+      md5: 03393682b5b767c09436e5ba9fa0af98.dir
       size: 38001906
       nfiles: 5
   export_yolo_best@ncnn-mps:
@@ -230,17 +230,17 @@ stages:
   fetch_sequential_val:
     cmd:
     - uv run dvc get https://github.com/pyronear/pyro-dataset 
-      data/processed/sequential_train_val/val --rev v4.7.0 --out 
+      data/processed/sequential_train_val/val --rev v4.9.0 --out 
       ./data/01_model_input/sequential_train_val/val || uv run dvc get 
       git@github.com:pyronear/pyro-dataset.git 
-      data/processed/sequential_train_val/val --rev v4.7.0 --out 
+      data/processed/sequential_train_val/val --rev v4.9.0 --out 
       ./data/01_model_input/sequential_train_val/val
     outs:
     - path: ./data/01_model_input/sequential_train_val/val
       hash: md5
-      md5: 5706bcccc68ed331e5ef1aaf4fc236eb.dir
-      size: 896990948
-      nfiles: 14762
+      md5: d352da51cff2f6e10e5e0bd4950535d0.dir
+      size: 974154846
+      nfiles: 15910
   evaluate_sequential_yolo_best:
     cmd:
     - uv run python ./scripts/model/yolo/evaluate_sequential.py --model-path 
@@ -278,12 +278,12 @@ stages:
     deps:
     - path: ./data/01_model_input/sequential_train_val/val
       hash: md5
-      md5: 5706bcccc68ed331e5ef1aaf4fc236eb.dir
-      size: 896990948
-      nfiles: 14762
+      md5: d352da51cff2f6e10e5e0bd4950535d0.dir
+      size: 974154846
+      nfiles: 15910
     - path: ./data/02_models/yolo/best/weights/best.pt
       hash: md5
-      md5: 30924730a46fa23a72cba86252f61846
+      md5: eeac042ca9cb062b64b1f75686d30fd4
       size: 19225626
     - path: predict_sequential.py
       hash: md5
@@ -292,9 +292,9 @@ stages:
     outs:
     - path: ./data/03_reporting/sequential/predictions_labels_val
       hash: md5
-      md5: 521126ad3ef23951946c18ea54df9c74.dir
-      size: 156604
-      nfiles: 4341
+      md5: 43c8c4c561f78040dd36510e34f44cca.dir
+      size: 169153
+      nfiles: 4795
   optimize_sequential_val:
     cmd:
     - uv run python optimize_sequential.py --labels-dir 
@@ -304,19 +304,66 @@ stages:
     deps:
     - path: ./data/03_reporting/sequential/predictions_labels_val
       hash: md5
-      md5: 521126ad3ef23951946c18ea54df9c74.dir
-      size: 156604
-      nfiles: 4341
+      md5: 43c8c4c561f78040dd36510e34f44cca.dir
+      size: 169153
+      nfiles: 4795
+    - path: ./src/pyro_train/model/sequential.py
+      hash: md5
+      md5: 58619f38bf6cd5d6d41811e096304478
+      size: 3416
     - path: optimize_sequential.py
       hash: md5
-      md5: bb6eda86fc819ae9f73e3f48ab5fa4e3
-      size: 9488
+      md5: a22d722a710b14a07339249b415a0580
+      size: 5422
+    - path: uv.lock
+      hash: md5
+      md5: 9b42a747b423cb38701f13a5abee68ad
+      size: 1150951
     outs:
     - path: ./data/03_reporting/sequential/grid_search_val.tsv
       hash: md5
-      md5: ecd18d90a38da4ef229230f4537f14e2
-      size: 2237
+      md5: 6bc5bd17866f127a1922198cfe5b6328
+      size: 2255
     - path: ./data/03_reporting/sequential/grid_search_val_top20.tsv
       hash: md5
-      md5: 5138602d3a40397ea0894ecc4fe74637
-      size: 1164
+      md5: bc0ac3371a1b7326e75e6b088864d2b7
+      size: 1171
+  fetch_sequential_test:
+    cmd:
+    - uv run dvc get https://github.com/pyronear/pyro-dataset 
+      data/processed/sequential_test --rev v4.9.0 --out 
+      ./data/test/sequential_test || uv run dvc get 
+      git@github.com:pyronear/pyro-dataset.git data/processed/sequential_test 
+      --rev v4.9.0 --out ./data/test/sequential_test
+    outs:
+    - path: ./data/test/sequential_test
+      hash: md5
+      md5: 19e5a9e65d5cf0efd5d33edff7e5b691.dir
+      size: 2199626497
+      nfiles: 39594
+  predict_sequential_test:
+    cmd:
+    - uv run python predict_sequential.py --model-path 
+      ./data/02_models/yolo/best/weights/best.pt --data-dir 
+      ./data/test/sequential_test/test --labels-dir 
+      ./data/03_reporting/sequential/predictions_labels_test
+    deps:
+    - path: ./data/02_models/yolo/best/weights/best.pt
+      hash: md5
+      md5: eeac042ca9cb062b64b1f75686d30fd4
+      size: 19225626
+    - path: ./data/test/sequential_test
+      hash: md5
+      md5: 19e5a9e65d5cf0efd5d33edff7e5b691.dir
+      size: 2199626497
+      nfiles: 39594
+    - path: predict_sequential.py
+      hash: md5
+      md5: 01105704d08d0fa6a9286d0dc6d167f2
+      size: 4500
+    outs:
+    - path: ./data/03_reporting/sequential/predictions_labels_test
+      hash: md5
+      md5: 656dc02f036722a8cb7d34334dedab0c.dir
+      size: 287828
+      nfiles: 12406
