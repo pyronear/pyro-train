@@ -164,19 +164,6 @@ jobs:
             --iou 0.01 \
             --loglevel info
 
-      - name: Download sequential test dataset
-        run: |
-          uv run dvc get https://github.com/pyronear/pyro-dataset \
-            data/processed/sequential_test --rev "$DATASET_REV" \
-            --out ./data/test/sequential_test
-
-      - name: Run sequential predictions on test
-        run: |
-          uv run python predict_sequential.py \
-            --model-path ./data/02_models/yolo/best/weights/best.pt \
-            --data-dir ./data/test/sequential_test/test \
-            --labels-dir ./data/03_reporting/sequential/predictions_labels_test
-
       - name: Run sequential evaluation on test with optimized params
         run: |
           NB_FRAMES=$(tail -n +2 ./data/03_reporting/sequential/grid_search_val.tsv | head -1 | cut -f1)
