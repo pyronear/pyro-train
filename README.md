@@ -5,7 +5,11 @@ Machine Learning Training Pipeline for Wildfire Detection.
 ## Carbon footprint
 
 <!-- emissions:start -->
-No training recorded yet.
+| Trainings | Training time | Energy | CO2 |
+| --- | --- | --- | --- |
+| 2 | 24.0 h | 6.69 kWh | 0.37 kg |
+
+_All recorded trainings (CI, local, failed, hyperparameter search), as of 2026-12-24._
 <!-- emissions:end -->
 
 Every training measures its energy and CO2 with
