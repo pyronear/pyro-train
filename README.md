@@ -39,6 +39,8 @@ This section list and describes all the DVC stages that are defined in the
 - __build_manifest_yolo_best__: Build the manifest.yaml file to attach with the model.
 - __fetch_sequential_val__: Download the sequential val dataset from [pyro-dataset](https://github.com/pyronear/pyro-dataset) at `v4.0.0`.
 - __predict_sequential_val__: Run per-frame YOLO predictions on the sequential val set and save label files.
+- __fetch_sequential_test__: Download the private sequential test dataset from [pyro-dataset](https://github.com/pyronear/pyro-dataset). Kept out of this repo's DVC remote.
+- __predict_sequential_test__: Run per-frame YOLO predictions on the sequential test set and save label files.
 - __optimize_sequential_val__: Grid-search engine parameters (nb_consecutive_frames × conf_thresh) on val predictions and save top-20 results.
 - __export_yolo_best__: Export the best YOLO model to ONNX and NCNN formats.
 
@@ -370,56 +372,39 @@ uv run python view_failures.py \
 # FP (false alerts)    → http://localhost:5152
 ```
 
-#### Option A (test set) — Using CI params, local predictions
+#### Option A (test set) — Using CI predictions
 
-The test set is not part of the CI pipeline, so predictions must be run locally. The best engine params from CI can still be reused.
+Same as val: the CI predicts on the test set too, on the first 15 frames of each
+sequence. Check out the `result_*` branch of the run you want to look at.
 
-**1. Fetch test data:**
-
-```sh
-SSL_CERT_FILE=$(uv run python -c "import certifi; print(certifi.where())") \
-uv run dvc get https://github.com/pyronear/pyro-dataset \
-  data/processed/sequential_test --rev v4.0.0 \
-  --out ./data/test/sequential_test
-```
-
-**2. Pull CI grid search results:**
+**1. Pull the CI predictions and fetch the test images:**
 
 ```sh
-dvc pull data/03_reporting/sequential/grid_search_val.tsv
+uv run dvc pull data/03_reporting/sequential/predictions_labels_test
+uv run dvc repro -s fetch_sequential_test
 ```
 
-**3. Read best params:**
+The images stay in the private pyro-dataset remote, so `dvc pull` skips them.
 
-```sh
-tail -n +2 data/03_reporting/sequential/grid_search_val.tsv | head -1
-# best row by Youden's J (recall − FPR); columns: nb_consecutive_frames  conf_thresh  tp  fn  fp  tn  ...  youden
-```
-
-**4. Run predictions on test set:**
-
-```sh
-uv run python predict_sequential.py \
-  --model-path ./data/02_models/yolo/best/weights/best.pt \
-  --data-dir ./data/test/sequential_test/test \
-  --labels-dir predictions_labels_test
-```
-
-**5. Collect test failures** (replace `NB_FRAMES` and `CONF` with values from step 3):
+**2. Collect test failures.** The params the CI used are in
+`results/eval_sequential_results.json` (`nb_consecutive_frames`, `conf_thresh`):
 
 ```sh
 uv run python copy_failures.py \
-  --labels-dir predictions_labels_test \
+  --labels-dir ./data/03_reporting/sequential/predictions_labels_test \
   --data-dir ./data/test/sequential_test/test \
   --output-dir failures_test \
   --nb-consecutive-frames NB_FRAMES \
   --conf-thresh CONF
 ```
 
-**6. Visualize in FiftyOne:**
+**3. Visualize in FiftyOne:**
 
 ```sh
-bash view_seq_failures.sh test
+uv run python view_failures.py \
+  --failures-dir failures_test \
+  --labels-dir ./data/03_reporting/sequential/predictions_labels_test \
+  --data-dir ./data/test/sequential_test/test
 # FN (missed wildfire) → http://localhost:5151
 # FP (false alerts)    → http://localhost:5152
 ```

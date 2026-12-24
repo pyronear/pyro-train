@@ -92,6 +92,35 @@ stages:
     outs:
     - ./data/03_reporting/sequential/predictions_labels_val
 
+  # Private test images: cache: false keeps them out of this repo's remote.
+  fetch_sequential_test:
+    cmd:
+    - >-
+      uv run dvc get https://github.com/pyronear/pyro-dataset
+      data/processed/sequential_test --rev v4.7.0
+      --out ./data/test/sequential_test
+      ||
+      uv run dvc get git@github.com:pyronear/pyro-dataset.git
+      data/processed/sequential_test --rev v4.7.0
+      --out ./data/test/sequential_test
+    outs:
+    - ./data/test/sequential_test:
+        cache: false
+
+  predict_sequential_test:
+    cmd:
+    - >-
+      uv run python predict_sequential.py
+      --model-path ./data/02_models/yolo/best/weights/best.pt
+      --data-dir ./data/test/sequential_test/test
+      --labels-dir ./data/03_reporting/sequential/predictions_labels_test
+    deps:
+    - predict_sequential.py
+    - ./data/02_models/yolo/best/weights/best.pt
+    - ./data/test/sequential_test
+    outs:
+    - ./data/03_reporting/sequential/predictions_labels_test
+
   optimize_sequential_val:
     cmd:
     - >-
