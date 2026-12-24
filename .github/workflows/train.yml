@@ -44,7 +44,7 @@ jobs:
     runs-on: ${{ needs.start-runner.outputs.label }}
     timeout-minutes: 1440
     env:
-      DATASET_REV: v4.7.0
+      DATASET_REV: v4.9.0
       # Full dataset from pyro-dataset; the pipeline default is the public
       # Hugging Face dataset.
       DATASET_SOURCE: dvc
