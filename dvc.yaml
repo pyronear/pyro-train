@@ -6,11 +6,11 @@ stages:
     - >-
       if [ "$DATASET_SOURCE" = dvc ]; then
       uv run dvc get https://github.com/pyronear/pyro-dataset
-      data/processed/yolo_train_val --rev v4.7.0
+      data/processed/yolo_train_val --rev v4.9.0
       --out ./data/01_model_input/yolo_train_val
       ||
       uv run dvc get git@github.com:pyronear/pyro-dataset.git
-      data/processed/yolo_train_val --rev v4.7.0
+      data/processed/yolo_train_val --rev v4.9.0
       --out ./data/01_model_input/yolo_train_val;
       else
       uv run python ./scripts/data/model_input/fetch_hf.py
@@ -69,11 +69,11 @@ stages:
     cmd:
     - >-
       uv run dvc get https://github.com/pyronear/pyro-dataset
-      data/processed/sequential_train_val/val --rev v4.7.0
+      data/processed/sequential_train_val/val --rev v4.9.0
       --out ./data/01_model_input/sequential_train_val/val
       ||
       uv run dvc get git@github.com:pyronear/pyro-dataset.git
-      data/processed/sequential_train_val/val --rev v4.7.0
+      data/processed/sequential_train_val/val --rev v4.9.0
       --out ./data/01_model_input/sequential_train_val/val
     outs:
     - ./data/01_model_input/sequential_train_val/val
@@ -97,11 +97,11 @@ stages:
     cmd:
     - >-
       uv run dvc get https://github.com/pyronear/pyro-dataset
-      data/processed/sequential_test --rev v4.7.0
+      data/processed/sequential_test --rev v4.9.0
       --out ./data/test/sequential_test
       ||
       uv run dvc get git@github.com:pyronear/pyro-dataset.git
-      data/processed/sequential_test --rev v4.7.0
+      data/processed/sequential_test --rev v4.9.0
       --out ./data/test/sequential_test
     outs:
     - ./data/test/sequential_test:
